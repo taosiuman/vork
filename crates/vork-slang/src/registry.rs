@@ -420,7 +420,7 @@ registry! {
     BRDF_HEIGHT: u32 => u32, "REG_BRDF_HEIGHT" = BRDF_SIZE + ((BRDF_IOR_STEPS + 2) / 2) * BRDF_ALBEDO_SIZE;
     // Quadrature budget for the same dielectric integral without a bound LUT.
     DIELECTRIC_ALBEDO_SAMPLES: u32 => u32, "REG_DIELECTRIC_ALBEDO_SAMPLES" = 512;
-    PI: f32 => f32, "REG_PI" = 3.141592653589793;
+    PI: f32 => f32, "REG_PI" = core::f32::consts::PI;
     TAU: f32 => f32, "REG_TAU" = 2. * PI;
     // numerical safety epsilon: prevents singular zero-roughness GGX sampling.
     MIN_ALPHA: f32 => f32, "REG_GGX_ALPHA_MIN" = 0.0001;
@@ -440,6 +440,19 @@ registry! {
 #[cfg(test)]
 mod diagnostic_tests {
     use super::*;
+
+    // REG_PI must stay the exact f32 value the shader ABI was calibrated with.
+    // Spelling it as a decimal literal tripped clippy's deny-by-default
+    // `approx_constant` lint (breaking `cargo clippy`) while evaluating to the
+    // same bits as `core::f32::consts::PI`. Keep both facts pinned.
+    #[test]
+    fn pi_and_tau_match_the_shader_abi_constants() {
+        assert_eq!(PI.to_bits(), core::f32::consts::PI.to_bits());
+        assert_eq!(TAU.to_bits(), (2. * core::f32::consts::PI).to_bits());
+        assert!(wgsl().contains("const REG_PI:f32=3.1415927;"));
+        assert!(slang().contains("static const float REG_PI=3.1415927;"));
+    }
+
     #[test]
     fn independent_failures_outrank_retryable_output_diagnostics() {
         let independent = [PATH_LAYOUT_INVALID,  PATH_MEDIUM_DISTANCE, PATH_MEDIUM_INVALID,
